@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tic Tac Toe</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: linear-gradient(135deg, #1e3c72, #2a5298);
+      color: white;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      margin: 0;
+    }
+
+    .game {
+      background: rgba(255,255,255,0.1);
+      padding: 20px;
+      border-radius: 20px;
+      text-align: center;
+      box-shadow: 0 0 20px rgba(0,0,0,0.3);
+      width: 320px;
+    }
+
+    h1 {
+      margin-top: 0;
+    }
+
+    .mode-buttons button,
+    .controls button {
+      margin: 5px;
+      padding: 10px 15px;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 16px;
+      font-weight: bold;
+    }
+
+    .mode-buttons button:hover,
+    .controls button:hover {
+      opacity: 0.9;
+    }
+
+    .board {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 20px 0;
+    }
+
+    .cell {
+      width: 90px;
+      height: 90px;
+      background: white;
+      color: black;
+      font-size: 40px;
+      font-weight: bold;
+      border-radius: 15px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      cursor: pointer;
+      user-select: none;
+      transition: 0.2s;
+    }
+
+    .cell:hover {
+      background: #ddd;
+    }
+
+    #status {
+      font-size: 18px;
+      margin-bottom: 10px;
+      min-height: 24px;
+    }
+  </style>
+</head>
+<body>
+  <div class="game">
+    <h1>Tic Tac Toe</h1>
+
+    <div class="mode-buttons">
+      <button onclick="setMode('friend')">With Friend</button>
+      <button onclick="setMode('bot')">With Bot</button>
+    </div>
+
+    <p id="modeText">Mode: With Friend</p>
+    <div id="status">X's Turn</div>
+
+    <div id="scoreboard" style="margin-top:10px;font-size:18px;">
+      X: <span id="xScore">0</span> |
+      O: <span id="oScore">0</span> |
+      Draws: <span id="drawScore">0</span>
+    </div>
+
+    <div class="board" id="board"></div>
+
+    <div class="controls">
+      <button onclick="resetGame()">Reset</button>
+    </div>
+  </div>
+
+  <script>
+    const board = document.getElementById('board');
+    const statusText = document.getElementById('status');
+    const modeText = document.getElementById('modeText');
+
+    let cells = ['', '', '', '', '', '', '', '', ''];
+    let currentPlayer = 'X';
+    let gameActive = true;
+    let mode = 'friend';
+
+    let xScore = 0;
+    let oScore = 0;
+    let drawScore = 0;
+
+    const winningCombos = [
+      [0,1,2], [3,4,5], [6,7,8],
+      [0,3,6], [1,4,7], [2,5,8],
+      [0,4,8], [2,4,6]
+    ];
+
+    function createBoard() {
+      board.innerHTML = '';
+
+      cells.forEach((cell, index) => {
+        const cellDiv = document.createElement('div');
+        cellDiv.classList.add('cell');
+        cellDiv.textContent = cell;
+        cellDiv.addEventListener('click', () => handleMove(index));
+        board.appendChild(cellDiv);
+      });
+    }
+
+    function handleMove(index) {
+      if (!gameActive || cells[index] !== '') return;
+
+      cells[index] = currentPlayer;
+      createBoard();
+
+      if (checkWinner()) {
+        statusText.textContent = currentPlayer + ' Wins!';
+
+        if (currentPlayer === 'X') {
+          xScore++;
+          document.getElementById('xScore').textContent = xScore;
+        } else {
+          oScore++;
+          document.getElementById('oScore').textContent = oScore;
+        }
+
+        gameActive = false;
+        return;
+      }
+
+      if (!cells.includes('')) {
+        statusText.textContent = 'Draw!';
+        drawScore++;
+        document.getElementById('drawScore').textContent = drawScore;
+        gameActive = false;
+        return;
+      }
+
+      currentPlayer = currentPlayer === 'X' ? 'O' : 'X';
+      statusText.textContent = currentPlayer + "'s Turn";
+
+      if (mode === 'bot' && currentPlayer === 'O' && gameActive) {
+        setTimeout(botMove, 500);
+      }
+    }
+
+    function botMove() {
+      // Try to win
+      for (let combo of winningCombos) {
+        const [a, b, c] = combo;
+        const values = [cells[a], cells[b], cells[c]];
+
+        if (values.filter(v => v === 'O').length === 2 && values.includes('')) {
+          const move = combo[values.indexOf('')];
+          handleMove(move);
+          return;
+        }
+      }
+
+      // Block player from winning
+      for (let combo of winningCombos) {
+        const [a, b, c] = combo;
+        const values = [cells[a], cells[b], cells[c]];
+
+        if (values.filter(v => v === 'X').length === 2 && values.includes('')) {
+          const move = combo[values.indexOf('')];
+          handleMove(move);
+          return;
+        }
+      }
+
+      // Take center if free
+      if (cells[4] === '') {
+        handleMove(4);
+        return;
+      }
+
+      // Take random corner
+      const corners = [0, 2, 6, 8].filter(i => cells[i] === '');
+      if (corners.length > 0) {
+        const randomCorner = corners[Math.floor(Math.random() * corners.length)];
+        handleMove(randomCorner);
+        return;
+      }
+
+      // Take any random empty cell
+      let emptyCells = [];
+
+      cells.forEach((cell, index) => {
+        if (cell === '') emptyCells.push(index);
+      });
+
+      const randomIndex = emptyCells[Math.floor(Math.random() * emptyCells.length)];
+      handleMove(randomIndex);
+    }
+
+    function checkWinner() {
+      return winningCombos.some(combo => {
+        return combo.every(index => cells[index] === currentPlayer);
+      });
+    }
+
+    function resetGame() {
+      cells = ['', '', '', '', '', '', '', '', ''];
+      currentPlayer = 'X';
+      gameActive = true;
+      statusText.textContent = "X's Turn";
+      createBoard();
+    }
+
+    function setMode(selectedMode) {
+      mode = selectedMode;
+      modeText.textContent = 'Mode: ' + (mode === 'friend' ? 'With Friend' : 'With Bot');
+      resetGame();
+    }
+
+    createBoard();
+  </script>
+</body>
+</html>
